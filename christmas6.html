@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>3D旋转粒子圣诞树 | 抖音爆款</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-user-select: none; user-select: none; }
+        body {
+            background: #000;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            perspective: 800px;
+            -webkit-perspective: 800px; /* 兼容移动端webkit内核 */
+        }
+        .tree-container {
+            position: relative;
+            transform-style: preserve-3d;
+            -webkit-transform-style: preserve-3d;
+            animation: rotate 25s linear infinite;
+            -webkit-animation: rotate 25s linear infinite;
+            z-index: 2;
+        }
+        .tree-layer {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%) rotateY(var(--rotate-y)) rotateX(var(--rotate-x));
+            -webkit-transform: translateX(-50%) rotateY(var(--rotate-y)) rotateX(var(--rotate-x));
+            width: 0;
+            height: 0;
+            border-left: var(--w) solid transparent;
+            border-right: var(--w) solid transparent;
+            border-bottom: var(--h) solid var(--c);
+            filter: drop-shadow(0 0 12px var(--c));
+            -webkit-filter: drop-shadow(0 0 12px var(--c));
+            transform-style: preserve-3d;
+            -webkit-transform-style: preserve-3d;
+        }
+        .star {
+            position: absolute;
+            top: -40px;
+            left: 50%;
+            transform: translateX(-50%);
+            -webkit-transform: translateX(-50%);
+            width: 50px;
+            height: 50px;
+            background: #ffd700;
+            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+            -webkit-clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+            box-shadow: 0 0 20px #ffd700, 0 0 40px rgba(255,215,0,0.8);
+            animation: star-glow 2s ease-in-out infinite alternate;
+            -webkit-animation: star-glow 2s ease-in-out infinite alternate;
+            z-index: 3;
+        }
+        .trunk {
+            position: absolute;
+            bottom: -60px;
+            left: 50%;
+            transform: translateX(-50%);
+            -webkit-transform: translateX(-50%);
+            width: 25px;
+            height: 70px;
+            background: #8b4513;
+            border-radius: 12px 12px 0 0;
+            box-shadow: 0 0 10px #8b4513;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none; /* 防止粒子遮挡圣诞树交互 */
+        }
+        .wish {
+            position: absolute;
+            bottom: 20px;
+            color: #fff;
+            font-size: clamp(14px, 3vw, 18px);
+            text-align: center;
+            text-shadow: 0 0 10px #ff69b4, 0 0 20px #87ceeb;
+            z-index: 3;
+            padding: 0 15px;
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+        }
+
+        @keyframes rotate {
+            0% { transform: rotateY(0deg) rotateX(5deg); }
+            100% { transform: rotateY(360deg) rotateX(5deg); }
+        }
+        @-webkit-keyframes rotate {
+            0% { -webkit-transform: rotateY(0deg) rotateX(5deg); }
+            100% { -webkit-transform: rotateY(360deg) rotateX(5deg); }
+        }
+        @keyframes star-glow {
+            0% { box-shadow: 0 0 10px #ffd700, 0 0 20px rgba(255,215,0,0.8); }
+            100% { box-shadow: 0 0 20px #ffd700, 0 0 40px rgba(255,215,0,1); }
+        }
+        @-webkit-keyframes star-glow {
+            0% { box-shadow: 0 0 10px #ffd700, 0 0 20px rgba(255,215,0,0.8); }
+            100% { box-shadow: 0 0 20px #ffd700, 0 0 40px rgba(255,215,0,1); }
+        }
+
+        /* 移动端强制适配 */
+        @media (max-width: 768px) {
+            .star { width: 40px; height: 40px; top: -30px; }
+            .trunk { width: 20px; height: 60px; bottom: -50px; }
+            .tree-container { transform: scale(0.8); -webkit-transform: scale(0.8); }
+            body { perspective: 600px; -webkit-perspective: 600px; }
+        }
+        @media (min-width: 1200px) {
+            .tree-container { transform: scale(1.2); -webkit-transform: scale(1.2); }
+        }
+    </style>
+</head>
+<body>
+    <div class="tree-container" id="tree">
+        <div class="star"></div>
+        <div class="trunk"></div>
+    </div>
+    <div class="wish">Merry Christmas 🎄 愿美好与你相伴</div>
+    <canvas id="particleCanvas"></canvas>
+
+    <script>
+        // 修复1：圣诞树层级生成（兼容移动端）
+        (function() {
+            const tree = document.getElementById('tree');
+            const layers = 9;
+            const pink = '#ff69b4';
+            const skyBlue = '#87ceeb';
+            const colors = [pink, pink, skyBlue, pink, pink, skyBlue, pink, pink, skyBlue];
+            
+            // 强制适配屏幕尺寸，避免比例错误
+            const getBaseSize = () => {
+                const minSize = Math.min(window.innerWidth, window.innerHeight);
+                return minSize < 400 ? 6 : (minSize < 768 ? 8 : 10);
+            };
+            const baseSize = getBaseSize();
+
+            for (let i = 0; i < layers; i++) {
+                const layer = document.createElement('div');
+                layer.className = 'tree-layer';
+                const width = (i + 2) * baseSize + 'px';
+                const height = (i + 1) * baseSize * 0.8 + 'px';
+                const rotateY = (i % 3) * 10 + 'deg';
+                const rotateX = (i % 2) * 5 + 'deg';
+
+                layer.style.setProperty('--w', width);
+                layer.style.setProperty('--h', height);
+                layer.style.setProperty('--c', colors[i]);
+                layer.style.setProperty('--rotate-y', rotateY);
+                layer.style.setProperty('--rotate-x', rotateX);
+                layer.style.bottom = `${i * 20}px`;
+                tree.appendChild(layer);
+            }
+        })();
+
+        // 修复2：粒子系统（优化性能+兼容性）
+        (function() {
+            const canvas = document.getElementById('particleCanvas');
+            const ctx = canvas.getContext('2d');
+            let w, h;
+            let particles = [];
+            let requestId = null;
+
+            // 强制画布尺寸适配
+            function resizeCanvas() {
+                w = canvas.width = window.innerWidth;
+                h = canvas.height = window.innerHeight;
+                // 重置粒子时保留动画流畅度
+                if (particles.length > 0) initParticles();
+            }
+
+            // 粒子类（简化逻辑+提升性能）
+            class Particle {
+                constructor() {
+                    this.reset();
+                }
+                reset() {
+                    this.x = Math.random() * w;
+                    this.y = Math.random() * h;
+                    this.size = Math.random() * 2 + 1; // 缩小粒子，避免卡顿
+                    this.speedX = (Math.random() - 0.5) * 0.5; // 降低速度，更柔和
+                    this.speedY = (Math.random() - 0.5) * 0.5;
+                    this.color = Math.random() > 0.3 
+                        ? `rgba(255, 105, 180, ${Math.random() * 0.7 + 0.3})`
+                        : `rgba(135, 206, 235, ${Math.random() * 0.7 + 0.3})`;
+                    this.life = Math.random() * 800 + 400;
+                }
+                update() {
+                    this.x += this.speedX;
+                    this.y += this.speedY;
+                    this.life--;
+                    if (this.life <= 0 || this.x < -20 || this.x > w + 20 || this.y < -20 || this.y > h + 20) {
+                        this.reset();
+                    }
+                }
+                draw() {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.fillStyle = this.color;
+                    ctx.shadowBlur = 4;
+                    ctx.shadowColor = this.color;
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            function initParticles() {
+                particles = [];
+                // 根据屏幕尺寸动态调整粒子数量，避免性能问题
+                const count = window.innerWidth < 768 ? 800 : 1200;
+                for (let i = 0; i < count; i++) {
+                    particles.push(new Particle());
+                }
+            }
+
+            // 优化动画循环，避免卡顿
+            function animateParticles() {
+                ctx.clearRect(0, 0, w, h);
+                for (let i = 0; i < particles.length; i++) {
+                    particles[i].update();
+                    particles[i].draw();
+                }
+                requestId = requestAnimationFrame(animateParticles);
+            }
+
+            // 初始化+适配
+            resizeCanvas();
+            initParticles();
+            animateParticles();
+
+            // 监听窗口变化，避免内存泄漏
+            window.addEventListener('resize', resizeCanvas);
+            window.addEventListener('unload', () => {
+                cancelAnimationFrame(requestId);
+                particles = [];
+            });
+        })();
+    </script>
+</body>
+</html>
